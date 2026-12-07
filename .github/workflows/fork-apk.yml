@@ -18,11 +18,18 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6.2.0
-      - name: Throwaway keystore
+      - name: Signing keystore
+        env:
+          CI_KEYSTORE_B64: ${{ secrets.CI_KEYSTORE_B64 }}
+          CI_KEYSTORE_PASSWORD: ${{ secrets.CI_KEYSTORE_PASSWORD }}
         run: |
-          PW="$(openssl rand -hex 24)"
-          keytool -genkey -v -keystore pixelplayeross-ci.jks -alias pixelplayeross-ci-key -keyalg RSA -keysize 4096 -validity 10000 \
-            -storepass "$PW" -keypass "$PW" -dname "CN=Fork Build, OU=Dev, O=Fork, L=World, S=World, C=US"
+          if [ -n "$CI_KEYSTORE_B64" ] && [ -n "$CI_KEYSTORE_PASSWORD" ]; then
+            PW="$CI_KEYSTORE_PASSWORD"
+            printf '%s' "$CI_KEYSTORE_B64" | base64 -d > pixelplayeross-ci.jks
+          else
+            PW="$(openssl rand -hex 24)"
+            keytool -genkey -v -keystore pixelplayeross-ci.jks -alias pixelplayeross-ci-key -keyalg RSA -keysize 4096 -validity 10000               -storepass "$PW" -keypass "$PW" -dname "CN=Fork Build, OU=Dev, O=Fork, L=World, S=World, C=US"
+          fi
           { echo "storeFile=pixelplayeross-ci.jks"; echo "storePassword=$PW"; echo "keyAlias=pixelplayeross-ci-key"; echo "keyPassword=$PW"; } > keystore.properties
       - name: Build release APK
         run: ./gradlew :app:assembleRelease -Ppixelplayer.enableAbiSplits=true
