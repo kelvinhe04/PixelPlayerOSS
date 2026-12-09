@@ -437,6 +437,7 @@ class DualPlayerEngine @Inject constructor(
                 abandonAudioFocus()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("focus LOSS_TRANSIENT")
                 Timber.tag("TransitionDebug").d("AudioFocus LOSS_TRANSIENT. Pausing.")
                 val auxiliaryPlayer = playerB
                 isFocusLossPause = shouldResumeAfterTransientAudioFocusLoss(
@@ -453,8 +454,10 @@ class DualPlayerEngine @Inject constructor(
                 Timber.tag("TransitionDebug").d("AudioFocus GAIN. Resuming if paused by loss.")
                 if (isFocusLossPause) {
                     isFocusLossPause = false
-                    playerA.playWhenReady = true
-                    if (transitionRunning) playerB?.playWhenReady = true
+                    // EXPERIMENT (fork diagnostic build): do not auto-resume after a transient
+                    // focus loss. Every force stop seen on the test phone happened right after
+                    // such a resume, so this checks whether the resume is what triggers it.
+                    com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("focus GAIN: NOT auto-resuming (experiment)")
                 }
             }
         }
