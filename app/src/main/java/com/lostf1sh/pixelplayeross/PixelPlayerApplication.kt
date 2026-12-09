@@ -120,6 +120,7 @@ class PixelPlayerApplication : Application(), ImageLoaderFactory, Configuration.
         if (BuildConfig.BUILD_TYPE != "benchmark") {
             CrashHandler.install(this)
         }
+        com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.init(this)
 
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())

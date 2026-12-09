@@ -844,6 +844,7 @@ class MusicService : MediaSessionService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("service onStartCommand action=${intent?.action}")
         val startedTemporaryForegroundInOnCreate = temporaryForegroundStartedInOnCreate
         temporaryForegroundStartedInOnCreate = false
         val pendingTemporaryForegroundStart = consumePendingTemporaryForegroundStart()
@@ -970,6 +971,7 @@ class MusicService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("service onTaskRemoved")
         val session = mediaSession
         val continuePlayback = shouldContinuePlaybackAfterTaskRemoved(
             hasForegroundPlaybackIntent = session?.player?.hasForegroundPlaybackIntent() == true,
@@ -991,6 +993,7 @@ class MusicService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("service onDestroy")
         PlaybackActivityTracker.setPlaybackActive(false)
         com.lostf1sh.pixelplayeross.data.provider.SharedArtworkContentProvider.clearPublishedSessionArtwork()
         listeningStatsTracker.finalizeCurrentSession(forceSynchronousPersistence = true)
@@ -1089,6 +1092,7 @@ class MusicService : MediaSessionService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("player isPlaying=$isPlaying")
             val player = mediaSession?.player ?: engine.masterPlayer
             Timber.tag(TAG).d("onIsPlayingChanged: $isPlaying. Duration: ${player.duration}, Seekable: ${player.isCurrentMediaItemSeekable}")
             PlaybackActivityTracker.setPlaybackActive(isPlaying)
@@ -1134,6 +1138,7 @@ class MusicService : MediaSessionService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("player state=$playbackState")
             Timber.tag(TAG).d("Playback state changed: $playbackState")
             if (playbackState == Player.STATE_READY) {
                 consecutivePlaybackErrors = 0
@@ -1211,6 +1216,7 @@ class MusicService : MediaSessionService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("player transition reason=$reason id=${mediaItem?.mediaId}")
             unsupportedFormatWarnedMediaId = null
             AdvancedPerformanceDiagnostics.recordEventIfEnabled(
                 type = AdvancedPerformanceDiagnostics.EventTypes.PLAYBACK,
@@ -1268,6 +1274,7 @@ class MusicService : MediaSessionService() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("player ERROR ${error.errorCodeName} ${error.message}")
             val player = mediaSession?.player ?: engine.masterPlayer
             Timber.tag(TAG).e(error, "Player error on item %s", player.currentMediaItem?.mediaId)
             AdvancedPerformanceDiagnostics.recordEventIfEnabled(
