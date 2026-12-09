@@ -205,6 +205,8 @@ dependencies {
     implementation(libs.lifecycleprocess)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
+    // DIAGNOSTIC (fork build only): names every composable in atrace so redraw loops can be found
+    implementation("androidx.compose.runtime:runtime-tracing:1.13.1")
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
