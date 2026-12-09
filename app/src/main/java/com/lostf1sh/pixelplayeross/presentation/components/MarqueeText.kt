@@ -134,8 +134,12 @@ fun AutoScrollingText(
                         style = style,
                         textAlign = textAlign,
                         maxLines = 1,
+                        // Scroll a couple of times and then rest. An endless marquee redraws the
+                        // whole screen (offscreen layer + gradient) on every frame, ~130 fps on a
+                        // 120 Hz phone, for as long as music plays.
                         modifier = Modifier.basicMarquee(
-                            iterations = Int.MAX_VALUE,
+                            iterations = 2,
+                            repeatDelayMillis = 3000,
                             spacing = MarqueeSpacing(gradientWidth + 6.dp),
                             velocity = 25.dp,
                             initialDelayMillis = initialDelayMillis
