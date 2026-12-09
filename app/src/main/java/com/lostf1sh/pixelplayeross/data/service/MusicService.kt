@@ -2354,10 +2354,14 @@ class MusicService : MediaSessionService() {
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
         val hasPlaybackIntent = session.player.hasForegroundPlaybackIntent()
 
+        // While paused only because another app briefly took audio focus, stay foreground:
+        // Android 15+ treats audio that resumes from a non-foreground service as background
+        // playback, and on the test phone the system force-stopped the app right then.
+        val keepForegroundForPendingResume = engine.isPausedForFocusLoss
         val shouldStartInForeground = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            startInForegroundRequired || hasPlaybackIntent
+            startInForegroundRequired || hasPlaybackIntent || keepForegroundForPendingResume
         } else {
-            startInForegroundRequired
+            startInForegroundRequired || keepForegroundForPendingResume
         }
 
         try {

@@ -410,6 +410,12 @@ class DualPlayerEngine @Inject constructor(
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var audioFocusRequest: AudioFocusRequest? = null
     private var isFocusLossPause = false
+
+    /**
+     * True while playback is paused only because another app took audio focus for a moment and
+     * will be resumed automatically. The service keeps its foreground state during that time.
+     */
+    val isPausedForFocusLoss: Boolean get() = isFocusLossPause
     private var lastPlayWhenReadyAtMs: Long = 0L
     private var lastPlayingAtMs: Long = 0L
     private var lastSeekAtMs: Long = 0L
@@ -437,6 +443,7 @@ class DualPlayerEngine @Inject constructor(
                 abandonAudioFocus()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("focus LOSS_TRANSIENT")
                 Timber.tag("TransitionDebug").d("AudioFocus LOSS_TRANSIENT. Pausing.")
                 val auxiliaryPlayer = playerB
                 isFocusLossPause = shouldResumeAfterTransientAudioFocusLoss(
@@ -450,6 +457,7 @@ class DualPlayerEngine @Inject constructor(
                 auxiliaryPlayer?.playWhenReady = false
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
+                com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("focus GAIN pendingResume=$isFocusLossPause")
                 Timber.tag("TransitionDebug").d("AudioFocus GAIN. Resuming if paused by loss.")
                 if (isFocusLossPause) {
                     isFocusLossPause = false
