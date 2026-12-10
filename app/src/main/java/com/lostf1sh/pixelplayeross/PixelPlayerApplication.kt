@@ -121,6 +121,7 @@ class PixelPlayerApplication : Application(), ImageLoaderFactory, Configuration.
             CrashHandler.install(this)
         }
         com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.init(this)
+        com.lostf1sh.pixelplayeross.utils.ResumeAfterKill.maybeResume(this)
 
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())

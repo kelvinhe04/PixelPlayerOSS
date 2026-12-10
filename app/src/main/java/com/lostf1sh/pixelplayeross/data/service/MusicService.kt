@@ -264,6 +264,7 @@ class MusicService : MediaSessionService() {
         const val ACTION_SLEEP_TIMER_EXPIRED = "com.lostf1sh.pixelplayeross.ACTION_SLEEP_TIMER_EXPIRED"
         const val ACTION_BLUETOOTH_AUTOPLAY = "com.lostf1sh.pixelplayeross.ACTION_BLUETOOTH_AUTOPLAY"
         const val ACTION_QS_TILE_PLAY = "com.lostf1sh.pixelplayeross.ACTION_QS_TILE_PLAY"
+        const val ACTION_RESUME_AFTER_KILL = "com.lostf1sh.pixelplayeross.ACTION_RESUME_AFTER_KILL"
         private const val BLUETOOTH_AUTOPLAY_ROUTE_TIMEOUT_MS = 10_000L
         private const val BLUETOOTH_AUTOPLAY_ROUTE_POLL_MS = 500L
         private const val BLUETOOTH_AUTOPLAY_SETTLE_MS = 1_000L
@@ -852,7 +853,8 @@ class MusicService : MediaSessionService() {
             intent?.getBooleanExtra(EXTRA_FORCE_FOREGROUND_ON_START, false) == true
         val isMediaButtonIntent = intent?.action == Intent.ACTION_MEDIA_BUTTON
         val isBluetoothAutoPlayStart =
-            intent?.action == ACTION_BLUETOOTH_AUTOPLAY || intent?.action == ACTION_QS_TILE_PLAY
+            intent?.action == ACTION_BLUETOOTH_AUTOPLAY || intent?.action == ACTION_QS_TILE_PLAY ||
+                intent?.action == ACTION_RESUME_AFTER_KILL
         val needsTemporaryForeground = !(intent?.action == ACTION_QS_TILE_PLAY && isServiceAlreadyForeground()) &&
             requiresTemporaryForegroundForStart(
             forcedForegroundStart = forcedForegroundStart,
@@ -937,6 +939,7 @@ class MusicService : MediaSessionService() {
                 }
                 ACTION_BLUETOOTH_AUTOPLAY -> handleBluetoothAutoPlay()
                 ACTION_QS_TILE_PLAY -> handleQsTilePlay()
+                ACTION_RESUME_AFTER_KILL -> handleResumeAfterKill()
                 ACTION_SLEEP_TIMER_EXPIRED -> {
                     Timber.tag(TAG).d("Sleep timer backstop alarm received.")
                     sleepTimerController.onDurationExpired()
@@ -972,6 +975,7 @@ class MusicService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("service onTaskRemoved")
+        com.lostf1sh.pixelplayeross.utils.ResumeAfterKill.markTaskRemoved(this)
         val session = mediaSession
         val continuePlayback = shouldContinuePlaybackAfterTaskRemoved(
             hasForegroundPlaybackIntent = session?.player?.hasForegroundPlaybackIntent() == true,
@@ -994,6 +998,7 @@ class MusicService : MediaSessionService() {
 
     override fun onDestroy() {
         com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("service onDestroy")
+        com.lostf1sh.pixelplayeross.utils.ResumeAfterKill.setWasPlaying(this, false)
         PlaybackActivityTracker.setPlaybackActive(false)
         com.lostf1sh.pixelplayeross.data.provider.SharedArtworkContentProvider.clearPublishedSessionArtwork()
         listeningStatsTracker.finalizeCurrentSession(forceSynchronousPersistence = true)
@@ -1116,6 +1121,7 @@ class MusicService : MediaSessionService() {
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            com.lostf1sh.pixelplayeross.utils.ResumeAfterKill.setWasPlaying(this@MusicService, playWhenReady || engine.isPausedForFocusLoss)
             when {
                 playWhenReady -> clearHeadsetReconnectResume()
                 !resumeOnHeadsetReconnectEnabled -> clearHeadsetReconnectResume()
@@ -1373,6 +1379,20 @@ class MusicService : MediaSessionService() {
     }
 
     private fun handleQsTilePlay() = launchAutoPlayJob { runQsTilePlay() }
+
+    private fun handleResumeAfterKill() = launchAutoPlayJob { runResumeAfterKill() }
+
+    /** Restores the saved queue after a system force stop and plays it. */
+    private suspend fun runResumeAfterKill(): Boolean {
+        restorePlaybackQueueSnapshotIfNeeded()
+        withContext(Dispatchers.Main.immediate) {
+            val player = mediaSession?.player ?: engine.masterPlayer
+            if (player.mediaItemCount == 0) return@withContext
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            if (!player.playWhenReady) player.play()
+        }
+        return true
+    }
 
     /** [block] returns false when the foreground state should be left to Media3 as is. */
     private fun launchAutoPlayJob(block: suspend () -> Boolean) {
@@ -2437,6 +2457,7 @@ class MusicService : MediaSessionService() {
             reason
         )
         isPlaybackUnloadInProgress = true
+        com.lostf1sh.pixelplayeross.utils.ResumeAfterKill.setWasPlaying(this, false)
         followUpMediaSessionUiRefreshJob?.cancel()
         mediaSessionButtonRefreshJob?.cancel()
         debouncedWidgetUpdateJob?.cancel()
