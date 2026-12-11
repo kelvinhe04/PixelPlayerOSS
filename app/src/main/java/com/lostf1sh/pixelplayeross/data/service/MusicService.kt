@@ -1098,6 +1098,7 @@ class MusicService : MediaSessionService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("player isPlaying=$isPlaying")
+            updatePositionTicker(isPlaying)
             val player = mediaSession?.player ?: engine.masterPlayer
             Timber.tag(TAG).d("onIsPlayingChanged: $isPlaying. Duration: ${player.duration}, Seekable: ${player.isCurrentMediaItemSeekable}")
             PlaybackActivityTracker.setPlaybackActive(isPlaying)
@@ -1382,12 +1383,46 @@ class MusicService : MediaSessionService() {
 
     private fun handleResumeAfterKill() = launchAutoPlayJob { runResumeAfterKill() }
 
+    private var positionTickerJob: Job? = null
+
+    /** Saves the current position every second while playing (see ResumeAfterKill). */
+    private fun updatePositionTicker(isPlaying: Boolean) {
+        positionTickerJob?.cancel()
+        positionTickerJob = null
+        val save = {
+            val player = mediaSession?.player ?: engine.masterPlayer
+            player.currentMediaItem?.let { item ->
+                com.lostf1sh.pixelplayeross.utils.ResumeAfterKill.savePosition(
+                    this, item.mediaId, player.currentPosition
+                )
+            }
+        }
+        if (isPlaying) {
+            positionTickerJob = serviceScope.launch {
+                while (true) {
+                    save()
+                    delay(1_000L)
+                }
+            }
+        } else {
+            save()
+        }
+    }
+
     /** Restores the saved queue after a system force stop and plays it. */
     private suspend fun runResumeAfterKill(): Boolean {
         restorePlaybackQueueSnapshotIfNeeded()
         withContext(Dispatchers.Main.immediate) {
             val player = mediaSession?.player ?: engine.masterPlayer
             if (player.mediaItemCount == 0) return@withContext
+            // The queue snapshot is only refreshed on state changes, so its position can be
+            // several seconds old. Use the position saved every second instead.
+            val savedId = com.lostf1sh.pixelplayeross.utils.ResumeAfterKill.savedMediaId(this@MusicService)
+            val savedPos = com.lostf1sh.pixelplayeross.utils.ResumeAfterKill.savedPositionMs(this@MusicService)
+            if (savedId != null && savedPos > 0L && player.currentMediaItem?.mediaId == savedId) {
+                com.lostf1sh.pixelplayeross.utils.BreadcrumbLog.log("resume-after-kill: seeking to ${savedPos}ms")
+                player.seekTo(savedPos)
+            }
             if (player.playbackState == Player.STATE_IDLE) player.prepare()
             if (!player.playWhenReady) player.play()
         }

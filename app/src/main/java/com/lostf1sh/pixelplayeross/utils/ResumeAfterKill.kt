@@ -27,6 +27,15 @@ object ResumeAfterKill {
         prefs(context).edit().putBoolean("was_playing", playing).apply()
     }
 
+    /** Called about once a second while playing, so a force stop loses at most ~1 s of position. */
+    fun savePosition(context: Context, mediaId: String?, positionMs: Long) {
+        prefs(context).edit().putString("pos_media_id", mediaId).putLong("pos_ms", positionMs).apply()
+    }
+
+    fun savedMediaId(context: Context): String? = prefs(context).getString("pos_media_id", null)
+
+    fun savedPositionMs(context: Context): Long = prefs(context).getLong("pos_ms", 0L)
+
     fun markTaskRemoved(context: Context) {
         prefs(context).edit().putLong("task_removed_at", System.currentTimeMillis()).commit()
     }
